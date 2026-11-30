@@ -2222,7 +2222,7 @@ function loadByLot(){var d=$('date').value;LOADED_DAY=d;var lot='L.'+(d?d.split(
 function loadRazos(){var d=$('date').value;LOADED_DAY=d;msg('Зареждам разноса за '+d+'…');api({action:'load_razos',date:d}).then(function(j){if(!j.ok){msg('Грешка: '+(j.error||''),'err');return}shops=j.shops||[];renderGrid();$('planbox').innerHTML='';if(!shops.length){msg('Няма отворени сметки за '+d+'. (Първо ② Сметки, или провери деня.)','err');return}var sc=shops.filter(function(s){return s.has_stokova}).length;msg('Разнос '+d+': '+shops.length+' отворени сметки.'+(sc?(' '+sc+' вече имат стокова (червено „С", разтикнати).'):'')+' Тикни които искаш и натисни ③ Стокова.','ok')}).catch(function(e){msg('Мрежова грешка: '+e,'err')})}
 function markStok(s){try{var i=shops.indexOf(s);var cb=document.querySelector('#grid .selbox[data-i="'+i+'"]');if(!cb||cb.parentNode.querySelector('.stok'))return;var sp=document.createElement('span');sp.className='stok';sp.title='Вече има издадена стокова';sp.textContent='С';cb.parentNode.insertBefore(sp,cb.parentNode.querySelector('div'))}catch(e){}}
 function doStokova(){var pd0=$('pdate').value||$('date').value;var pdPrev=(function(d){var t=new Date(d+'T12:00:00Z');t.setUTCDate(t.getUTCDate()-1);return t.toISOString().slice(0,10)})(pd0);function isStale(s){return !!(s.acc_date&&s.acc_date!==pd0&&s.acc_date!==pdPrev)}var stale=selShops().filter(function(s){return s.account_id&&isStale(s)});var dup=selShops().filter(function(s){return s.account_id&&s.has_stokova});var sel=selShops().filter(function(s){return s.account_id&&!s.has_stokova&&!isStale(s)});if(!sel.length){msg('Няма сметки за стокова. Натисни „↻ Зареди по партида" (или ② Сметки), после тикни обектите.','err');return}var pd=$('pdate').value||$('date').value;if(!confirm('Ще СЪЗДАМ стокови за '+sel.length+' обекта (една по една), с дата '+pd+'.'+(stale.length?'\\n⚠ Пропускам '+stale.length+' със стара сметка (от друг ден): '+stale.map(function(s){return shortName(s.client,s.rep)}).join(', ')+' — за тях натисни ② Сметки.':'')+(dup.length?'\\n⚠ Пропускам '+dup.length+' с вече издадена стокова (С).':'')+'\\nПродължавам?'))return;var i=0,okc=0,errs=[];
-function nextStok(){if(i>=sel.length){msg('✓ Стокови: '+okc+'/'+sel.length+' готови'+(errs.length?(' · грешки: '+errs.join(' | ')):''),errs.length?'err':'ok');return}var s=sel[i];msg('Правя стокова '+(i+1)+'/'+sel.length+' ('+shortName(s.client,s.rep)+')…');api({action:'create_stokova',account_id:s.account_id,date:pd}).then(function(j){if(j.ok){okc++;s.has_stokova=true;markStok(s)}else errs.push('#'+s.account_id+': '+(j.error||''));i++;nextStok()}).catch(function(e){errs.push('#'+s.account_id+': мрежа');i++;nextStok()})}
+function nextStok(){if(i>=sel.length){msg('✓ Стокови: '+okc+'/'+sel.length+' готови'+(errs.length?(' · грешки: '+errs.join(' | ')):''),errs.length?'err':'ok');return}var s=sel[i];msg('Правя стокова '+(i+1)+'/'+sel.length+' ('+shortName(s.client,s.rep)+')…');api({action:'create_stokova',account_id:s.account_id,date:pd,swap:s.swap||null}).then(function(j){if(j.ok){okc++;s.has_stokova=true;markStok(s);if(j.swap_skipped&&j.swap_skipped.length)errs.push('#'+s.account_id+' смяна не е добавена: '+j.swap_skipped.join('; '))}else errs.push('#'+s.account_id+': '+(j.error||''));i++;nextStok()}).catch(function(e){errs.push('#'+s.account_id+': мрежа');i++;nextStok()})}
 nextStok()}
 var LOADED_DAY='';
 var OBJECTS=[];
@@ -2915,15 +2915,30 @@ async function handlerInner(req, res) {
         .filter(r => r.article_id && r.article_id !== "");
       }
     } catch (e) { rowsRaw = { error: String(e && e.message) }; }
+    // ★ 30.11 — „за смяна“ (върнати развалени → нови): само в СТОКОВАТА, не в сметката. Отделен ред със 100 % отстъпка
+    // (сума 0 — общата сума на документа не се променя). Цената и партидата — от реда на същия артикул в сметката (ако го има).
+    // body.swap = { "<име на артикул>": брой } или { "<id>": брой }. Празен swap → нищо не се добавя.
+    const swapAdded = [], swapSkipped = [];
+    if (body.swap && typeof body.swap === "object") {
+      for (const [k, qv] of Object.entries(body.swap)) {
+        const q = Math.round(Number(qv)); if (!(q > 0)) continue;
+        const art = byId(k) || Object.values(ARTS).find(x => x && x.name === k);
+        if (!art) { swapSkipped.push(k + ": непознат артикул"); continue; }
+        const base = rows.find(r => String(r.article_id) === String(art.id));
+        if (!base) { swapSkipped.push(art.name + ": няма ред в сметката (няма цена) — добави го на ръка"); continue; }
+        rows.push(Object.assign({}, base, { item_id: "", quantity: String(q), discount: "100", total_price: "0.00", total_for_tax_2: "0.00", chooser: 0 }));
+        swapAdded.push(art.name + " " + q);
+      }
+    }
     let paymethodOpts = null;
     (function w(n) { if (!n || typeof n !== "object") return; if (Array.isArray(n)) return n.forEach(w); if (n.name === "paymethod_id" && n.data_source) paymethodOpts = n.data_source; for (const k in n) w(n[k]); })(inner);
     const payload = { Invoices_create: { id: null, action_type: "save", values, rows } };
-    if (body.dry === true) { res.status(200).json({ ok: true, dry: true, account_id: acc, rows_count: rows.length, paymethod_options: paymethodOpts, payload, rows_raw_sample: JSON.stringify(rowsRaw).slice(0, 300) }); return; }
+    if (body.dry === true) { res.status(200).json({ ok: true, dry: true, account_id: acc, rows_count: rows.length, swap_added: swapAdded, swap_skipped: swapSkipped, paymethod_options: paymethodOpts, payload, rows_raw_sample: JSON.stringify(rowsRaw).slice(0, 300) }); return; }
     // Защита: не създавай ПРАЗНА стокова (0 реда) — иначе излиза документ без стоки.
     if (!rows.length) { res.status(200).json({ ok: false, account_id: acc, rows_count: 0, error: "стоковата е празна (0 реда) — сметката няма продукти или редовете не се прочетоха; не създавам празен документ" }); return; }
     const cr = await cexCallRoot(payload, user, pass);
     const invId = cr.data && (cr.data.Invoices_create || (cr.data.data && cr.data.data.inv_id)) || null;
-    res.status(200).json({ ok: !!cr.ok, account_id: acc, rows_count: rows.length, inv_result: cr.data, error: cr.ok ? undefined : String(cr.raw || "").slice(0, 400) });
+    res.status(200).json({ ok: !!cr.ok, account_id: acc, rows_count: rows.length, swap_added: swapAdded, swap_skipped: swapSkipped, inv_result: cr.data, error: cr.ok ? undefined : String(cr.raw || "").slice(0, 400) });
     return;
   }
 
