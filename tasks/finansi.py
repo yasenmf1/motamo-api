@@ -45,15 +45,17 @@ def rows(r):
 #  mode: "rolling" = засичане на 12–15 дни; "semi" = на 15-о и в края на месеца; "eom" = само в края на месеца;
 #        "each" = фактура при ВСЯКА сметка; "delivery" = след всеки разнос (вторник и петък) + кредитни
 GROUPS = [
-    {"name": "СИБИЕС", "ids": [2], "mode": "rolling"},
+    {"name": "СИБИЕС (7 магазина, обща фактура)", "ids": [2], "mode": "semi"},   # 18.11: на 2 седмици = периоди 1–15 и 16–края
     {"name": "А шоп", "ids": [4], "mode": "semi"},
     {"name": "Стенли", "ids": [7], "mode": "semi"},
-    {"name": "Пламен Петров", "ids": [5, 14], "mode": "semi"},   # 5 = Пламен Петров, 14 = ПЛАМЕН ПЕТРОВ ВП ЕООД (фактури се издават на 14)
+    {"name": "Пламен Петров (Тракийски)", "ids": [5, 14], "mode": "semi"},   # 5 = Пламен Петров, 14 = ПЛАМЕН ПЕТРОВ ВП ЕООД
+    {"name": "Тара Шуус", "ids": [10], "mode": "semi"},                      # 18.11: на 2 седмици
     {"name": "Атлетик", "ids": [8], "mode": "eom"},
     {"name": "Хай Левел (Хасково)", "ids": [9], "mode": "each"},
-    {"name": "Сливен/Мерканто", "ids": [11], "mode": "delivery"},
+    {"name": "СЛАВЕКС", "ids": [15], "mode": "each"},                         # 18.11: фактура към всяка стокова
+    {"name": "Сливен/Мерканто", "ids": [11], "mode": "weekly_fri"},          # 18.11: 1 път седмично, в петък
 ]
-OTHER_NAMES = {10: "Тара Шуус", 12: "Падел клуб", 3: "служители ИТТ", 1: "Анонимен"}
+OTHER_NAMES = {12: "Падел клуб", 3: "служители ИТТ", 1: "Анонимен"}
 
 month = sys.argv[1] if len(sys.argv) > 1 else datetime.date.today().strftime("%Y-%m")
 y, m = int(month[:4]), int(month[5:7])
@@ -135,9 +137,10 @@ for g in GROUPS:
         why = ""
         if mode == "rolling":
             age = (upto - oldest).days
-            late = age >= 15
-            why = "най-старата от %s (%d дни; срок 12–15)" % (oldest.strftime("%d.%m"), age)
-            if not late and age >= 12:
+            lim = int(g.get("days", 15))
+            late = age >= lim
+            why = "най-старата от %s (%d дни; срок %d дни)" % (oldest.strftime("%d.%m"), age, lim)
+            if not late and age >= lim - 2:
                 why += " — наближава срок"
         elif mode == "semi":
             p1 = [a for a in un if d(a["close_date"]).day <= 15]
@@ -159,6 +162,14 @@ for g in GROUPS:
             if late:
                 un, un_sum = ol, sum(float(a["total_sum"] or 0) for a in ol)
             why = "всяка сметка трябва да има фактура"
+        elif mode == "weekly_fri":
+            # фактура 1 път седмично, в петък: просрочени са сметките до последния МИНАЛ петък
+            cut = today - datetime.timedelta(days=((today.weekday() - 4) % 7) or 7)
+            ol = [a for a in un if d(a["close_date"]) <= cut]
+            late = bool(ol)
+            if late:
+                un, un_sum = ol, sum(float(a["total_sum"] or 0) for a in ol)
+            why = "фактура в петък; сметките до %s са просрочени" % cut.strftime("%d.%m")
         elif mode == "delivery":
             ol = [a for a in un if d(a["close_date"]) < today]
             late = bool(ol)
