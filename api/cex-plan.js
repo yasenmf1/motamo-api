@@ -1153,7 +1153,7 @@ async function createAccounts(shops, date, user, pass, lotOverride) {
   // четем склада по 20 пъти → по-малко заявки, не удряме timeout-а).
   for (const s of shops) {
     const orders = Object.entries(s.order || {})
-      .map(([name, qty]) => { const art = resolve(name); return art ? (lot ? { article_id: art.id, amount: Number(qty), lot_value: lot } : { article_id: art.id, amount: Number(qty) }) : null; })
+      .map(([name, qty]) => { const art = resolve(name); return art ? ((lot && ((byId(art.id) || {}).cat === "МЕНЮ")) ? { article_id: art.id, amount: Number(qty), lot_value: lot } : { article_id: art.id, amount: Number(qty) }) : null; })   // ★ 30.11 — днешната партида L.<дата> само за произведеното (МЕНЮ); купеното (напр. соев сос 145) няма такава партида → Barsy взима по FIFO
       .filter(o => o && o.amount > 0);   // цена НЕ подаваме → Barsy слага по ценово правило на клиента
     if (!orders.length) { out.push({ client: s.client, rep: s.rep, skipped: "празна" }); continue; }
     const account = {
