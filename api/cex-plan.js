@@ -2925,9 +2925,25 @@ async function handlerInner(req, res) {
         const art = byId(k) || Object.values(ARTS).find(x => x && x.name === k);
         if (!art) { swapSkipped.push(k + ": непознат артикул"); continue; }
         const base = rows.find(r => String(r.article_id) === String(art.id));
-        if (!base) { swapSkipped.push(art.name + ": няма ред в сметката (няма цена) — добави го на ръка"); continue; }
-        rows.push(Object.assign({}, base, { item_id: "", quantity: String(q), discount: "100", total_price: "0.00", total_for_tax_2: "0.00", chooser: 0 }));
-        swapAdded.push(art.name + " " + q);
+        if (base) {
+          rows.push(Object.assign({}, base, { item_id: "", quantity: String(q), discount: "100", total_price: "0.00", total_for_tax_2: "0.00", chooser: 0 }));
+          swapAdded.push(art.name + " " + q); continue;
+        }
+        // Няма ред за този артикул в сметката (напр. магазин само със „смяна“) → цената за клиента като в Barsy:
+        // Articles_get с client_id → current_price (с ДДС). Партида: същата като на другите редове за произведено (МЕНЮ), иначе без.
+        try {
+          const cid = values.client_id != null && values.client_id !== "" ? Number(values.client_id) : null;
+          if (!cid) throw new Error("няма клиент");
+          const ag = await cexCall("Articles_get", { article_id: Number(art.id), extra_properties: { inv_ref_num: 1 }, filters: { client_id: cid } }, user, pass);
+          const g = ag.data || {}; const cp = Number(g.current_price), tx = Number(g.tax != null ? g.tax : 20);
+          if (!(cp > 0)) throw new Error("няма цена");
+          const net = (cp / (1 + tx / 100)).toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
+          const lotv = ((byId(art.id) || {}).cat === "МЕНЮ" && rows[0] && rows[0].lot_value) ? rows[0].lot_value : "";
+          rows.push({ item_id: "", inv_ref_num: String(art.id), item_name: g.article_name_public || g.article_name || art.name, quantity: String(q), measure: g.amount_type_name_short || "бр",
+            original_single_price: net, original_single_price_with_tax: String(cp), discount: "100", tax: String(tx), tax_id: String(g.tax_id != null ? g.tax_id : 2), tax_reason: "", lot_value: lotv,
+            total_for_tax_2: "0.00", total_for_tax_1: "0.00", total_for_tax_3: "0.00", total_for_tax_4: "0.00", total_for_tax_12: "0.00", total_for_tax_100: "0.00", total_price: "0.00", chooser: 0, article_id: String(art.id) });
+          swapAdded.push(art.name + " " + q + " (цена от Barsy)");
+        } catch (e) { swapSkipped.push(art.name + ": няма цена (" + String(e && e.message || e).slice(0, 60) + ") — добави го на ръка"); }
       }
     }
     let paymethodOpts = null;
