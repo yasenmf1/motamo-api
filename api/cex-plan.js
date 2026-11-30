@@ -3000,7 +3000,7 @@ async function handlerInner(req, res) {
     const docTaxId = TAX_PCT[Number(body.tax_id)] != null ? Number(body.tax_id) : 2;
     let net = 0, vatSum = 0; const rows = [], bad = [];
     for (const r of rowsIn) {
-      const a = SHOP ? (Number(r.article_id) > 0 && r.name ? { id: Number(r.article_id), name: String(r.name) } : null) : byId(Number(r.article_id)); const q = Number(r.amount), pr = Number(r.price);
+      const a = SHOP ? (Number(r.article_id) > 0 && r.name ? { id: Number(r.article_id), name: String(r.name) } : null) : (byId(Number(r.article_id)) || (Number(r.article_id) > 0 && r.name ? { id: Number(r.article_id), name: String(r.name) } : null)); const q = Number(r.amount), pr = Number(r.price);   // 30.11: артикул извън рецептите (напр. 166 Сладък чили сос) — с id + name
       if (!a || !(q > 0) || !(pr >= 0)) { bad.push(r); continue; }
       const tot = Math.round(q * pr * 100) / 100; net += tot;
       const rTaxId = TAX_PCT[Number(r.tax_id)] != null ? Number(r.tax_id) : docTaxId, TAX = TAX_PCT[rTaxId], TAX_ID = String(rTaxId);
