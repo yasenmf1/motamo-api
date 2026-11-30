@@ -68,7 +68,7 @@ TOPICS = {"Цех": 5, "Точка": 6, "Сайт": 7, "Финанси": 8, "Н�
 TOPIC_BY_SCRIPT = {"ceh_jobs.py": "Цех", "novini_job.py": "Новини", "ads_job.py": "Реклама", "sait.py": "Сайт",
                    "sutrin.py": "Точка", "turnover.py": "Точка", "watch.py": "Точка", "stokovi_report.py": "Точка",
                    "week.py": "Точка", "hours.py": "Точка", "finansi.py": "Финанси"}
-TOPIC_BY_NAME = {"finansi": "Финанси", "finansi-srok": "Финанси", "tochka-sedmica": "Точка", "chasove": "Точка"}
+TOPIC_BY_NAME = {"zayavki": "Цех", "finansi": "Финанси", "finansi-srok": "Финанси", "tochka-sedmica": "Точка", "chasove": "Точка"}
 
 
 def _tg_post(tok, payload):

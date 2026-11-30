@@ -53,6 +53,12 @@ jobs:
       - name: Цех · вечерно нулиране (22:00)
         continue-on-error: true
         run: if python3 tasks/gate.py ceh-nulirane '*' 22:00; then python3 tasks/ceh_jobs.py night; fi
+      - name: Заявки от формата · СИБИЕС (всеки ден 9:35, за 07:00–09:30)
+        continue-on-error: true
+        run: if python3 tasks/gate.py zayavki-sibies '*' 09:35; then python3 tasks/run_notify.py zayavki forms_summary.py sibies; fi
+      - name: Заявки от формата · останалите (всеки ден 23:55, за 14:00–23:59)
+        continue-on-error: true
+        run: if python3 tasks/gate.py zayavki-others '*' 23:55; then python3 tasks/run_notify.py zayavki forms_summary.py others; fi
       - name: Финанси · седмична сверка (Пн 9:45)
         continue-on-error: true
         run: if python3 tasks/gate.py finansi-sedmica 1 09:45; then python3 tasks/run_notify.py finansi finansi.py; fi
