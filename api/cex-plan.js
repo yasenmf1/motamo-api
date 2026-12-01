@@ -1174,7 +1174,9 @@ async function createAccounts(shops, date, user, pass, lotOverride) {
       if (r.ok) break;
       lastRaw = String(r.raw || "");
       if (/[Дд]ублиране/.test(lastRaw) && /UUID/i.test(lastRaw)) { existed = true; break; }
-      if (!thrown) break; // Barsy отговори с отказ → не повтаряме; повтаряме само мрежова засечка
+      // 01.12: Barsy понякога връща 501/5xx без JSON (30.11 — 4 пъти). Същият UUID → при повторение дубликат се хваща по-горе, безопасно.
+      const flaky = !thrown && r && r.status >= 500 && r.data === null;
+      if (!thrown && !flaky) break; // Barsy отговори с отказ → не повтаряме; повтаряме само мрежова засечка / 5xx без JSON
     }
     let hint = "";
     if (!(r && r.ok) && !existed) {
