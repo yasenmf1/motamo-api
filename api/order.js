@@ -441,9 +441,13 @@ function sofiaNow() {
   };
 }
 
+// Ранно затваряне за отделен ден: последна онлайн поръчка в зададената минута (огледало на TODAY_SPECIAL в сайта).
+const SPECIAL_CLOSE = { "2026-12-02": 14 * 60 + 30 };
+
 function isOpen(toMin, isDlv) {
   const now = sofiaNow();
   if (CLOSED_DAYS.has(now.date)) return false;
+  if (SPECIAL_CLOSE[now.date] != null && now.minutes > SPECIAL_CLOSE[now.date]) return false;
   // Проба със събота (Вера сама): само вземане, 12:30–18:30 — включва се със SATURDAY_OPEN=1.
   if (now.weekday === "Sat" && SATURDAY_OPEN) return !isDlv && now.minutes >= 12 * 60 + 30 && now.minutes <= 18 * 60 + 30;
   if (!OPEN_DAYS.has(now.weekday)) return false;
