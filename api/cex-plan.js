@@ -1158,7 +1158,7 @@ async function createAccounts(shops, date, user, pass, lotOverride) {
   // четем склада по 20 пъти → по-малко заявки, не удряме timeout-а).
   for (const s of shops) {
     const orders = Object.entries(s.order || {})
-      .map(([name, qty]) => { const art = resolve(name); return art ? ((lot && ((byId(art.id) || {}).cat === "МЕНЮ")) ? { article_id: art.id, amount: Number(qty), lot_value: lot } : { article_id: art.id, amount: Number(qty) }) : null; })   // ★ 30.11 — днешната партида L.<дата> само за произведеното (МЕНЮ); купеното (напр. соев сос 145) няма такава партида → Barsy взима по FIFO
+      .flatMap(([name, qty]) => { const art = resolve(name); if (!art) return []; if (qty && typeof qty === "object") return Object.entries(qty).map(([lv, q]) => ({ article_id: art.id, amount: Number(q), lot_value: lv })); /* ★ 03.12 — ред с няколко партиди {"L.03.12.2026":5,"L.04.12.2026":3} (остатък + ново) */ return [((lot && ((byId(art.id) || {}).cat === "МЕНЮ")) ? { article_id: art.id, amount: Number(qty), lot_value: lot } : { article_id: art.id, amount: Number(qty) })]; })   // ★ 30.11 — днешната партида L.<дата> само за произведеното (МЕНЮ); купеното (напр. соев сос 145) няма такава партида → Barsy взима по FIFO
       .filter(o => o && o.amount > 0);   // цена НЕ подаваме → Barsy слага по ценово правило на клиента
     if (!orders.length) { out.push({ client: s.client, rep: s.rep, skipped: "празна" }); continue; }
     const account = {
