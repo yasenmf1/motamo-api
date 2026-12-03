@@ -27,7 +27,10 @@ hm, today, week = now.strftime("%H:%M:%S"), now.strftime("%Y-%m-%d"), (now - dt.
 day = lambda d: [a for a in data if str(a.get("create_date", ""))[:10] == d and str(a["create_date"])[11:] <= hm and float(a.get("total_sum") or 0) > 0]
 s = lambda L: round(sum(float(a["total_sum"]) for a in L), 2)
 T, W = day(today), day(week)
-on = [a for a in T if a.get("user_name") == "Motamo Online"]; cn = [a for a in T if a.get("user_name") != "Motamo Online"]
+# 03.12 — Глово: клиент „ГЛОВО“ или плащане „Глово“ (въвежда се на касата от таблета)
+isg = lambda a: str(a.get("client_name") or "").upper() == "ГЛОВО" or str(a.get("payment_name") or "").lower() == "глово"
+gl = [a for a in T if isg(a)]
+on = [a for a in T if a.get("user_name") == "Motamo Online" and not isg(a)]; cn = [a for a in T if a.get("user_name") != "Motamo Online" and not isg(a)]
 
 ads = ""
 try:
@@ -44,7 +47,7 @@ cmp = f"{round((s(T) / s(W) - 1) * 100):+d} %" if s(W) else "няма база"
 chk = round(s(T) / len(T), 2) if T else 0
 end = " · ден приключен" if now.hour >= 19 and now.minute >= 25 else ""
 text = (f"🏪 Точка {now:%d.%m} до {now:%H:%M}: {s(T)} € · {len(T)} сметки · чек {chk} €{end}\n"
-        f"Щанд {s(cn)} € ({len(cn)}) · Онлайн {s(on)} € ({len(on)}){ads} · спрямо мин. {dn} {cmp}")
+        f"Щанд {s(cn)} € ({len(cn)}) · Онлайн {s(on)} € ({len(on)}) · Глово {s(gl)} € ({len(gl)}){ads} · спрямо мин. {dn} {cmp}")
 # 03.11 — предупреждение: след 17:00 и оборот под −35 % спрямо същия ден миналата седмица
 if now.hour >= 17 and s(W) and (s(T) / s(W) - 1) < -0.35:
     text += f"\n⚠ Оборотът е необичайно нисък: {s(T)} € срещу {s(W)} € миналия {dn} до същия час ({round((s(T) / s(W) - 1) * 100):+d} %)."
