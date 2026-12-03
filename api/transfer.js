@@ -1885,7 +1885,7 @@ module.exports = async function handler(req, res) {
       // живото местоположение идва като РЕДАКТИРАНО съобщение
       if (up.edited_message && up.edited_message.location && up.edited_message.chat && up.edited_message.chat.type === "private") {
         const eu = await TG.userGet(Number((up.edited_message.from || {}).id));
-        if (eu && (eu.role === "shofior" || eu.role === "owner")) await DRV.handleLocation(Number(up.edited_message.from.id), up.edited_message.location, (req.headers && req.headers.host) || "motamo-api.vercel.app");
+        if (eu && eu.role === "shofior") await DRV.handleLocation(Number(up.edited_message.from.id), up.edited_message.location, (req.headers && req.headers.host) || "motamo-api.vercel.app");
         res.status(200).json({ ok: true }); return;
       }
       if (up.callback_query) {
@@ -1958,7 +1958,7 @@ module.exports = async function handler(req, res) {
           else { for (const p of people) await TG.tgSend(joke, String(p.user_id)); await TG.tgSend(joke, TG.CEX_CHAT_ID); await TG.tgSend(`✅ Шегата е пратена на ${people.length} души и в групата „МОТАМО".`, String(uid)); }
           res.status(200).json({ ok: true }); return;
         }
-        if (role === "shofior" || (role === "owner" && (msgU.location || /маршрут|тръгвам/i.test(text)))) {
+        if (role === "shofior" || (role === "owner" && /маршрут|тръгвам/i.test(text))) { // 03.12 — без местоположението на собственика
           if (msgU.location) await DRV.handleLocation(uid, msgU.location, hostD);
           else if (msgU.photo) await DRV.handlePhoto(uid, msgU);
           else await DRV.handleText(uid, text, hostD);
