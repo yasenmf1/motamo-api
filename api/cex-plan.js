@@ -830,7 +830,7 @@ function cexObj(a) { return CEX_OBJECTS[cexKey(a)] || null; }
 // незадължително „останало" (продадено = доставено − останало; ние не виждаме касата на
 // магазина). Заявката се записва в Supabase `cex_shop_requests` (upsert по дата+обект, НЕ се
 // заключва по час — носи час). Нищо не пише в Barsy: собственикът я прилага в решетката.
-const FORM_VERSION = 1, FORM_SWITCH_HOUR = 9, FORM_SWITCH_MIN = 30;   // до 09:30 → за днес (разносът 09:00, късните до 09:30), после → за утре; за магазина това е „днес"
+const FORM_VERSION = 1, FORM_SWITCH_HOUR = 10, FORM_SWITCH_MIN = 0;   // до 10:00 → за днес (разносът 09:00, късните до 10:00; 04.12), после → за утре; за магазина това е „днес"
 const ROUTE_NAMES = {}, ROUTE_ADDRS = {};
 try { for (const st of require("../lib/route.js").ROUTE) for (const k of (st.keys || [])) { if (!ROUTE_NAMES[k]) ROUTE_NAMES[k] = st.name; if (!ROUTE_ADDRS[k]) ROUTE_ADDRS[k] = st.addr; } } catch (e) {}
 function formSecret() { return process.env.SHOP_FORM_SECRET || process.env.PAY_HMAC_SECRET || ""; }
