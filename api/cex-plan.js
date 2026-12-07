@@ -3160,7 +3160,7 @@ async function handlerInner(req, res) {
     let rr; try { rr = await cexCallRoot({ accounts_edit: { id: acc, action_type: "values", active_struct_id: "eStructListForm_1", params: { id: acc, bid: CEX_BID }, rows: 5000 } }, user, pass); }
     catch (e) { res.status(504).json({ ok: false, error: "cex_unreachable", message: String(e && e.message) }); return; }
     const curRows = (rr.data && rr.data.accounts_edit && Array.isArray(rr.data.accounts_edit.rows)) ? rr.data.accounts_edit.rows : [];
-    const curByArt = {}; for (const r of curRows) curByArt[String(r.article_id)] = r;
+    const curByArt = {}; for (const r of curRows) { const k = String(r.article_id); if (body.first_row === true && curByArt[k]) continue; curByArt[k] = r; } // first_row:true — делтата пада върху ПЪРВИЯ ред на артикула (за оправяне на излишни минус-редове)
     // 3) нормализирай target → article_id → {amount, price?, lot?}
     const tgt = {};
     for (const [k, v] of Object.entries(targetIn)) {
