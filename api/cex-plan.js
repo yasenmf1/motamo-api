@@ -2406,6 +2406,7 @@ async function handlerInner(req, res) {
     if (view === "owner") {
       const TGm = require("../lib/telegram.js"), TCm = require("../lib/timeclock.js");
       res.setHeader("Content-Type", "text/html; charset=utf-8");
+      if (!q.full) { res.status(200).send(require("../lib/ownerjoy.js").page(q.k, { full: "/api/cex-plan?view=owner&full=1&k=" + encodeURIComponent(q.k) })); return; }
       res.status(200).send(OD.page(q.k, { order: TGm.skladKey() ? "/api/transfer?view=order&k=" + encodeURIComponent(TGm.skladKey()) : "", clock: TCm.hoursKey() ? "/api/transfer?view=clockdash&k=" + encodeURIComponent(TCm.hoursKey()) : "" }));
       return;
     }
