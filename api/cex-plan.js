@@ -816,7 +816,7 @@ const CEX_OBJECTS = {
   // нови представители (05.10) — без сметка досега; client/rep са нужни, за да се покажат в „+ Магазин"
   "5:19": { group: "adhoc", form: true, label: "Кафе Винил", client: "Пламен Петров", rep: "кафе Винил" }, "5:20": { group: "adhoc", client: "Пламен Петров", rep: "лог. център Била" },
   "2:34": { group: "adhoc", form: true, label: "СИБИЕС ВУЗ", client: "СИБИЕС ООД", rep: "Студенски общежития" },   // 02.11: нов обект (Barsy №34); adhoc = без график, излиза само при реална поръчка
-  "16:": { group: "adhoc", client: "Пегас", rep: "Пегас" },   // 28.11: клиент Пегас (Barsy №16, без обект/сметки досега); adhoc = без график, за „+ Магазин"
+  "16:": { group: "adhoc", form: true, label: "Пегас", client: "Пегас", rep: "Пегас" },   // 28.11: клиент Пегас (Barsy №16, без обект/сметки досега); adhoc = без график, за „+ Магазин"
   "12:": { group: "adhoc" }, "7:": { group: "adhoc", form: true, label: "Сити" }, "10:": { group: "adhoc", form: true, label: "Тара Шуус" }, "13:": { group: "adhoc" }, "3:": { group: "adhoc" }
 };
 function cexKey(a) { return (a.client_id != null ? a.client_id : "") + ":" + (a.person_id != null ? a.person_id : ""); }
