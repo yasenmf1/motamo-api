@@ -2348,6 +2348,42 @@ self.addEventListener("notificationclick",function(e){e.notification.close();var
       return;
     }
 
+    // ── СМЯНА НА ИМЕ (вътрешно + публично) — същият безопасен начин като set_description.
+    // body.items = [{ id, name }]. DRY по подразбиране.
+    if (body.action === "set_name") {
+      const items = (Array.isArray(body.items) ? body.items : []).filter(x => x && Number(x.id) && typeof x.name === "string" && x.name.trim());
+      if (!items.length) { res.status(400).json({ ok: false, error: "no_items" }); return; }
+      const write = body.dry === false;
+      const readOne = async (id) => {
+        const r = await shopRoot({ articles_edit: { id, action_type: "values", active_struct_id: "eStructForm_1", params: { bid: BID, id } } });
+        return (r.data && r.data.articles_edit) || null;
+      };
+      const keys = ["article_name", "article_name_public", "article_name_ml", "article_name_public_ml"];
+      const getv = (v) => (v && typeof v === "object") ? (v.bg_BG == null ? "" : String(v.bg_BG)) : (v == null ? "" : String(v));
+      const out = [];
+      for (const it of items) {
+        const id = Number(it.id);
+        const nm = it.name.trim();
+        const a = await readOne(id);
+        if (!a || a.article_id == null) { out.push({ id, ok: false, error: "не се прочете" }); continue; }
+        const present = keys.filter(k => a[k] != null);
+        const current = {}; present.forEach(k => { current[k] = getv(a[k]); });
+        if (present.every(k => current[k] === nm)) { out.push({ id, ok: true, skipped: "вече е такова", current }); continue; }
+        if (!write) { out.push({ id, ok: true, dry: true, current }); continue; }
+        const values = { ...a };
+        present.forEach(k => { values[k] = (a[k] && typeof a[k] === "object") ? { ...a[k], bg_BG: nm } : nm; });
+        delete values.avg_delivery_price;
+        delete values.delivery_price;
+        const sv = await shopRoot({ Articles_save: { id, action_type: "save", values } });
+        const after = await readOne(id);
+        const now = {}; present.forEach(k => { now[k] = after ? getv(after[k]) : null; });
+        const good = present.every(k => now[k] === nm);
+        out.push({ id, ok: good, now, error: good ? undefined : String(sv.raw || "").slice(0, 200) });
+      }
+      res.status(200).json({ ok: out.every(x => x.ok), dry: !write, items: out });
+      return;
+    }
+
     // ── НОВ АРТИКУЛ В BARSY НА ТОЧКАТА (консуматив/суровина) ────────────────
     // Клонира формата на съществуващ артикул (template_id; по подразбиране 113 КУПА ПОКЕ), сменя името
     // и записва като нов. DRY по подразбиране: пише само при `dry:false`. Само пълен токен.
