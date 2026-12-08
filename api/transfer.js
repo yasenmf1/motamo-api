@@ -2332,7 +2332,7 @@ self.addEventListener("notificationclick",function(e){e.notification.close();var
         const a = await readOne(id);
         if (!a || a.article_id == null) { out.push({ id, ok: false, error: "не се прочете" }); continue; }
         const field = ["description_public", "public_description"].find(k => k in a);
-        if (!field) { out.push({ id, ok: false, error: "няма поле", keys: Object.keys(a).filter(k => /descr/i.test(k)) }); continue; }
+        if (!field) { out.push({ id, ok: false, error: "няма поле", keys: Object.keys(a).filter(k => /descr/i.test(k)), ml: { description_ml: a.description_ml, description_public_ml: a.description_public_ml } }); continue; }
         const cur = a[field] == null ? "" : String(a[field]);
         if (cur === it.description) { out.push({ id, name: a.article_name, ok: true, skipped: "вече е такова" }); continue; }
         if (!write) { out.push({ id, name: a.article_name, ok: true, dry: true, field, current: cur }); continue; }
