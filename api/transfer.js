@@ -2314,6 +2314,40 @@ self.addEventListener("notificationclick",function(e){e.notification.close();var
       return;
     }
 
+    // ── СМЯНА НА ПУБЛИЧНО ОПИСАНИЕ (текстът за сайта и Glovo) ───────────────
+    // Същият безопасен начин като set_public: артикулът се чете цял, сменя се само
+    // полето за публичното описание и се записва; после се чете пак за проверка.
+    // body.items = [{ id, description }] (HTML). DRY по подразбиране.
+    if (body.action === "set_description") {
+      const items = (Array.isArray(body.items) ? body.items : []).filter(x => x && Number(x.id) && typeof x.description === "string");
+      if (!items.length) { res.status(400).json({ ok: false, error: "no_items" }); return; }
+      const write = body.dry === false;
+      const readOne = async (id) => {
+        const r = await shopRoot({ articles_edit: { id, action_type: "values", active_struct_id: "eStructForm_1", params: { bid: BID, id } } });
+        return (r.data && r.data.articles_edit) || null;
+      };
+      const out = [];
+      for (const it of items) {
+        const id = Number(it.id);
+        const a = await readOne(id);
+        if (!a || a.article_id == null) { out.push({ id, ok: false, error: "не се прочете" }); continue; }
+        const field = ["description_public", "public_description"].find(k => k in a);
+        if (!field) { out.push({ id, ok: false, error: "няма поле", keys: Object.keys(a).filter(k => /descr/i.test(k)) }); continue; }
+        const cur = a[field] == null ? "" : String(a[field]);
+        if (cur === it.description) { out.push({ id, name: a.article_name, ok: true, skipped: "вече е такова" }); continue; }
+        if (!write) { out.push({ id, name: a.article_name, ok: true, dry: true, field, current: cur }); continue; }
+        const values = { ...a, [field]: it.description };
+        delete values.avg_delivery_price;
+        delete values.delivery_price;
+        const sv = await shopRoot({ Articles_save: { id, action_type: "save", values } });
+        const after = await readOne(id);
+        const now = after ? String(after[field] == null ? "" : after[field]) : null;
+        out.push({ id, name: a.article_name, ok: now === it.description, error: now === it.description ? undefined : String(sv.raw || "").slice(0, 200) });
+      }
+      res.status(200).json({ ok: out.every(x => x.ok), dry: !write, items: out });
+      return;
+    }
+
     // ── НОВ АРТИКУЛ В BARSY НА ТОЧКАТА (консуматив/суровина) ────────────────
     // Клонира формата на съществуващ артикул (template_id; по подразбиране 113 КУПА ПОКЕ), сменя името
     // и записва като нов. DRY по подразбиране: пише само при `dry:false`. Само пълен токен.
