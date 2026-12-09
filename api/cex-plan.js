@@ -1171,7 +1171,8 @@ async function createAccounts(shops, date, user, pass, lotOverride) {
     // насред деня) Barsy отказва въпреки бройките, а допроизводството трупаше стотици документи
     // (338 CET KAWA на хартия) и изяждаше 60-те секунди. Производството е работа само на
     // ② Артикули; тук при отказ казваме КАКВО липсва. Дублиран UUID = сметката вече я има.
-    let r = null, lastRaw = "", existed = false, salt = "", saltErr = "";
+    // ★ 09.12 — force_new: старата сметка е затворена/сгрешена и не може да се замества → нова със солено UUID (не я търсим като „вече има").
+    let r = null, lastRaw = "", existed = false, salt = (s.force_new === true ? "n" + Date.now().toString(36) : ""), saltErr = "";
     for (let attempt = 0; attempt < 2; attempt++) {
       let thrown = false;
       try { r = await cexCall("Accounts_place", { account: Object.assign({}, account, { uuid: uuidFor(date, s, salt) }), orders, flag_close_account: 0 }, user, pass); }
