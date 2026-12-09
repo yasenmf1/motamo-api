@@ -816,11 +816,12 @@ h+='<div class="zar"><div class="r1"><span class="n">'+esc(r.name)+'</span><span
 $('zl').innerHTML=h||'<div class="card" style="color:var(--dim)">Няма данни.</div>'}).catch(function(){$('zl').innerHTML='<div class="card" style="color:var(--dim)">Мрежова грешка.</div>'})}
 /* 02.11 — „Брак" за деня: пресните заготовки; вечер се пише колко е останало → брак в Barsy на точката */
 function brakDraw(){var h='<tr><th>Артикул</th><th class="num">В системата</th><th class="num">Брак (колко)</th></tr>';
-items.filter(function(it){return !it.missing}).slice().sort(function(a,b){return (b.zag?1:0)-(a.zag?1:0)}).forEach(function(it){h+='<tr><td>'+esc(it.name)+'</td><td class="num">'+(Math.round(it.shop_stock*100)/100)+' '+esc(it.unit)+'</td><td class="num"><input class="bq" type="number" min="0" step="any" inputmode="decimal" data-id="'+it.cex_id+'" data-name="'+esc(it.name)+'"></td></tr>'});
+items.filter(function(it){return !it.missing}).slice().sort(function(a,b){return (b.zag?1:0)-(a.zag?1:0)}).forEach(function(it){h+='<tr><td>'+esc(it.name)+'</td><td class="num">'+(Math.round(it.shop_stock*100)/100)+' '+esc(it.unit)+'</td><td class="num"><input class="bq" type="number" min="0" step="any" inputmode="decimal" data-id="'+it.cex_id+'" data-name="'+esc(it.name)+'" data-unit="'+esc(it.unit)+'"></td></tr>'});
 $('brt').innerHTML=h}
-function brakSend(none){var rows=[];if(!none){document.querySelectorAll('.bq').forEach(function(i){var v=Number(i.value);if(v>0)rows.push({cex_id:Number(i.dataset.id),name:i.dataset.name,qty:v})});
+function brakSend(none){var rows=[],list=[],big=[];if(!none){document.querySelectorAll('.bq').forEach(function(i){var v=Number(i.value);if(v>0){var u=i.dataset.unit,kg=u==='кг'||u==='л',t=i.dataset.name+' — '+String(v).replace('.',',')+' '+u;rows.push({cex_id:Number(i.dataset.id),name:i.dataset.name,qty:v});list.push(t);if(v>=(kg?10:100))big.push(t+(kg?' (ако са грамове, пиши '+String(v/1000).replace('.',',')+')':''))}});
+if(big.length){msg('Прекалено много, провери: '+big.join('; '),'err');return}
 if(!rows.length){msg('Нищо не е въведено. Ако няма брак, натисни „Няма брак".','err');return}}
-if(!confirm(none?'Записвам: днес НЯМА брак. Продължавам?':'Записвам брак за '+rows.length+' заготовки. Продължавам?'))return;
+if(!confirm(none?'Записвам: днес НЯМА брак. Продължавам?':'Записвам брак:\\n'+list.join('\\n')+'\\nПродължавам?'))return;
 busy('Записва се…','Не натискай пак.');
 api({action:'brak_save',items:rows,none:!!none}).then(function(j){free();if(!j.ok){msg('Грешка: '+(j.error||''),'err');return}msg(none?'\\u2713 Записано: днес няма брак.':'\\u2713 Бракът е записан ('+rows.length+' заготовки).','ok');document.querySelectorAll('.bq').forEach(function(i){i.value=''})}).catch(function(e){free();msg('Мрежова грешка: '+e,'err')})}
 function pick(d){SEL=d;drawDays();drawHist()}
@@ -2617,6 +2618,9 @@ self.addEventListener("notificationclick",function(e){e.notification.close();var
       const rows = (Array.isArray(body.items) ? body.items : [])
         .map(x => ({ cex_id: Number(x && x.cex_id), name: String((x && x.name) || "").slice(0, 80), qty: Math.round(Number(x && x.qty) * 1000) / 1000 }))
         .filter(x => MAP[x.cex_id] && x.qty > 0).slice(0, 60);
+      // ★ 10.12 — 465 г беше въведено като 465 кг (изписване №22): толкова голямо число не се записва.
+      const huge = rows.find(x => x.qty >= 100);
+      if (huge) { res.status(400).json({ ok: false, error: "Прекалено голямо количество за „" + huge.name + "“: " + huge.qty + ". Килограмите се пишат така: 465 г = 0,465." }); return; }
       let docId = null, err = null;
       if (rows.length) {
         try {
