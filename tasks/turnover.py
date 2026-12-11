@@ -34,11 +34,14 @@ on = [a for a in T if a.get("user_name") == "Motamo Online" and not isg(a)]; cn 
 
 ads = ""
 try:
-    r = urllib.request.Request(f"https://ptzgxreojfvdltbavlop.supabase.co/rest/v1/order_attribution?created_at=gte.{today}T00:00:00%2B03:00&select=total,utm_source,fbclid",
+    r = urllib.request.Request(f"https://ptzgxreojfvdltbavlop.supabase.co/rest/v1/order_attribution?created_at=gte.{today}T00:00:00%2B03:00&select=total,utm_source,utm_medium,fbclid",
                                headers={"apikey": ANON, "Authorization": "Bearer " + ANON})
     rows = json.load(urllib.request.urlopen(r, timeout=20))
-    fb = [x for x in rows if x.get("utm_source") == "facebook" or x.get("fbclid")]
-    ads = f", от реклама {len(fb)}" + (f" ({round(sum(float(x['total'] or 0) for x in fb), 2)} €)" if fb else "")
+    # „реклама“ = само платен клик (utm_medium=paid); другите от FB/IG са пост или линк в профила
+    paid = [x for x in rows if x.get("utm_medium") == "paid"]
+    free = [x for x in rows if x not in paid and (x.get("utm_source") in ("facebook", "fb", "ig", "instagram") or x.get("fbclid"))]
+    eur = lambda L: f" ({round(sum(float(x['total'] or 0) for x in L), 2)} €)" if L else ""
+    ads = f", от реклама {len(paid)}{eur(paid)}" + (f", от FB/IG без реклама {len(free)}{eur(free)}" if free else "")
 except Exception:
     pass
 

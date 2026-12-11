@@ -34,8 +34,8 @@ def meta(preset):
 def orders():
     today = sofia_now().date()
     since = (today - dt.timedelta(days=7)).isoformat()
-    rows = sb("order_attribution?created_at=gte.%sT00:00:00%%2B02:00&select=created_at,total,utm_source,fbclid" % since) or []
-    ads = lambda rs: [x for x in rs if (x.get("utm_source") or "").lower() in ("facebook", "instagram", "ig", "fb", "meta") or x.get("fbclid")]
+    rows = sb("order_attribution?created_at=gte.%sT00:00:00%%2B02:00&select=created_at,total,utm_medium" % since) or []
+    ads = lambda rs: [x for x in rs if x.get("utm_medium") == "paid"]  # само платен клик, не пост/линк в профила
     y = (today - dt.timedelta(days=1)).isoformat()
     ry = [x for x in rows if str(x.get("created_at", ""))[:10] == y]
     s = lambda rs: round(sum(float(x.get("total") or 0) for x in rs), 2)
