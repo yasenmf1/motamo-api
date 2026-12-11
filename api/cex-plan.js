@@ -398,6 +398,7 @@ async function daySave(forDate, state) {
 }
 async function seedShops(date, user, pass) {
   const list = await cexCall("Accounts_getlist", { order_by: "account_id desc", length: 900 }, user, pass);
+  if (!list.ok || list.data == null) throw new Error("сметките не се прочетоха от Barsy (" + list.status + ")");
   let all = list.data || [];
   if (!Array.isArray(all)) all = Object.values(all);
   // Групираме по ДЕНЯ НА ДОСТАВКА = close_date (сметките се правят по-рано, но се
@@ -409,6 +410,7 @@ async function seedShops(date, user, pass) {
   // Паралелно по сметка — иначе ~13 последователни заявки надхвърлят лимита на функцията.
   const shops = await Promise.all(accts.map(async (a) => {
     const rows = await cexCall("Orders_getlist", { filters: { account_id: a.account_id } }, user, pass);
+    if (!rows.ok || rows.data == null) throw new Error("редовете на сметка " + a.account_id + " не се прочетоха от Barsy (" + rows.status + ")");
     const order = {};
     for (const o of (rows.data || [])) {
       const art = byId(o.article_id) || resolve(o.article_name);
@@ -426,6 +428,8 @@ async function seedShops(date, user, pass) {
 // Оформя един „магазин" от сметка: чете поръчките ѝ, сумата (с ДДС) и меню-количествата.
 async function shopFromAccount(a, user, pass) {
   const rows = await cexCall("Orders_getlist", { filters: { account_id: a.account_id } }, user, pass);
+  // Грешка от Barsy НЕ е „празна сметка“ — хвърляме, извикващият връща 504.
+  if (!rows.ok || rows.data == null) throw new Error("редовете на сметка " + a.account_id + " не се прочетоха от Barsy (" + rows.status + ")");
   const order = {};
   let total = 0; // обща сума С ДДС (current_price вече е с ДДС) — за връзка към стокова
   for (const o of (rows.data || [])) {
@@ -440,6 +444,8 @@ async function shopFromAccount(a, user, pass) {
 
 async function seedRazos(razosDate, user, pass, includeSameDay) {
   const list = await cexCall("Accounts_getlist", { order_by: "account_id desc", length: 900 }, user, pass);
+  // Грешка от Barsy НЕ е „днес няма разнос“.
+  if (!list.ok || list.data == null) throw new Error("сметките не се прочетоха от Barsy (" + list.status + ")");
   let all = list.data || []; if (!Array.isArray(all)) all = Object.values(all);
   const prev = isoPlusDays(razosDate, -1);
   const accts = all.filter(a => {
