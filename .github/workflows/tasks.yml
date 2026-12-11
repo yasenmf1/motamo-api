@@ -33,53 +33,69 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Наблюдател на поръчките (09:00–21:30)
+        id: watch
         continue-on-error: true
         run: python3 tasks/watch.py
       - name: Оборот на точката (Пн–Пт 14:30, 17:30, 19:30)
+        id: turnover
         continue-on-error: true
         run: if python3 tasks/gate.py turnover 1-5 14:30 17:30 19:30; then python3 tasks/turnover.py; fi
       - name: Сутрешно съобщение за точката (Пн–Пт 8:40)
+        id: sutrin
         continue-on-error: true
         run: if python3 tasks/gate.py sutrin 1-5 08:40; then python3 tasks/sutrin.py; fi
       - name: Цех · суровини за деня (всеки ден 7:30)
+        id: ceh_stock
         continue-on-error: true
         run: if python3 tasks/gate.py ceh-stock '*' 07:30; then python3 tasks/ceh_jobs.py stock; fi
       - name: Сайт · проверка (всеки ден 7:50)
+        id: sait
         continue-on-error: true
         run: if python3 tasks/gate.py sait '*' 07:50; then python3 tasks/sait.py; fi
       - name: Цех · вечерна проверка (20:30)
+        id: ceh_vecher
         continue-on-error: true
         run: if python3 tasks/gate.py ceh-vecher '*' 20:30; then python3 tasks/ceh_jobs.py evening; fi
       - name: Цех · вечерно нулиране (22:00)
+        id: ceh_night
         continue-on-error: true
         run: if python3 tasks/gate.py ceh-nulirane '*' 22:00; then python3 tasks/ceh_jobs.py night; fi
       - name: Заявки от формата · СИБИЕС (всеки ден 9:35, за 07:00–09:30)
+        id: zayavki_sibies
         continue-on-error: true
         run: if python3 tasks/gate.py zayavki-sibies '*' 09:35; then python3 tasks/run_notify.py zayavki forms_summary.py sibies; fi
       - name: Заявки от формата · останалите (всеки ден 23:55, за 14:00–23:59)
+        id: zayavki_others
         continue-on-error: true
         run: if python3 tasks/gate.py zayavki-others '*' 23:55; then python3 tasks/run_notify.py zayavki forms_summary.py others; fi
       - name: Финанси · седмична сверка (Пн 9:45)
+        id: finansi
         continue-on-error: true
         run: if python3 tasks/gate.py finansi-sedmica 1 09:45; then python3 tasks/run_notify.py finansi finansi.py; fi
       - name: Финанси · срок на фактурите (15-о и последния ден, 9:45)
+        id: finansi_srok
         continue-on-error: true
         run: |
           d=$(TZ=Europe/Sofia date +%d); t=$(TZ=Europe/Sofia date -d tomorrow +%d)
           if { [ "$d" = 15 ] || [ "$t" = 01 ]; } && python3 tasks/gate.py finansi-srok '*' 09:45; then python3 tasks/run_notify.py finansi-srok finansi.py; fi
       - name: Точка · седмичен преглед (Пн 8:15)
+        id: tochka_week
         continue-on-error: true
         run: if python3 tasks/gate.py tochka-sedmica 1 08:15; then python3 tasks/run_notify.py tochka-sedmica week.py; fi
       - name: Точка · месечен отчет за часовете (последния ден, 21:00)
+        id: hours
         continue-on-error: true
         run: if python3 tasks/gate.py chasove '*' 21:00; then python3 tasks/run_notify.py chasove hours.py; fi
       - name: Новини · сутрешен бриф (всеки ден 7:00)
+        id: novini
         continue-on-error: true
         run: if python3 tasks/gate.py novini '*' 07:00; then python3 tasks/novini_job.py; fi
       - name: Реклама · дневен преглед (всеки ден 9:30)
+        id: ads
         continue-on-error: true
         run: if python3 tasks/gate.py ads '*' 09:30; then python3 tasks/ads_job.py; fi
       - name: Репорт сметки и стокови (10:30 за сутрешните, 23:30 за вечерните)
+        id: stokovi
         continue-on-error: true
         run: if python3 tasks/gate.py stokovi-report '*' 10:30 23:30; then python3 tasks/stokovi_report.py; fi
       - name: Новини веднага (ръчно)
@@ -93,6 +109,11 @@ jobs:
           python3 tasks/ceh_jobs.py evening --dry
           python3 tasks/ceh_jobs.py night --dry
           python3 tasks/ads_job.py --dry
+      - name: Кажи, ако задача е паднала
+        if: always()
+        env:
+          STEPS: ${{ toJSON(steps) }}
+        run: python3 tasks/failed_steps.py
       - name: Пулс (облачните задачи са живи)
         if: always()
         run: python3 -c "import sys; sys.path.insert(0, 'tasks'); import lib; lib.heartbeat('cloud')"

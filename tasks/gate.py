@@ -2,7 +2,7 @@
 # gate.py <име> <дни 1-5> <HH:MM> [<HH:MM> ...]  → печата "run" и излиза 0, ако има слот [начало, начало+55 мин), който още не е изпълнен днес; иначе излиза 1.
 import sys
 from datetime import timedelta
-from lib import sofia_now, state_get, state_put
+from lib import sofia_now, state_get, state_put, notify
 
 name, days, slots = sys.argv[1], sys.argv[2], sys.argv[3:]
 now = sofia_now()
@@ -25,7 +25,12 @@ for s in slots:
     key = today + " " + s
     if start <= now < start + timedelta(minutes=55) and key not in done:
         done[key] = now.isoformat()
-        state_put("gate:" + name, {"done": done})
+        try:
+            state_put("gate:" + name, {"done": done})
+        except Exception as e:
+            # без запис в базата задачата не тръгва — да не е мълчаливо
+            notify("⚠️ Задача „%s“ не тръгна: базата не приема запис (%s)." % (name, type(e).__name__), "Сайт")
+            sys.exit(1)
         print("run " + s)
         sys.exit(0)
 sys.exit(1)
