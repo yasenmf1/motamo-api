@@ -1226,6 +1226,9 @@ async function createAccounts(shops, date, user, pass, lotOverride) {
   }
   return out;
 }
+// 11.12 — сварен суши ориз (67): записва го САМО екранът на цеха („Производство (склад)“).
+// Планът го завеждаше още веднъж и наличността на хартия растеше (28.11–04.12: +168 кг).
+const KITCHEN_ONLY = new Set([67]);
 // Произвежда `qty` от `art` под партидата, като ПРЕДИ това допроизвежда всеки компонент
 // (ролка/сет/заготовка), чиято реална наличност е под нужното — рекурсивно, най-дълбокото
 // първо. Суровините не се произвеждат (липсата им се вижда от отказа на Barsy). `sm` е
@@ -1234,7 +1237,7 @@ async function produceDeep(art, qty, lot, lotExp, user, pass, sm, log, depth) {
   if (depth > 6) return { ok: false, error: "рецептата е твърде дълбока" };
   for (const c of (art.components || [])) {
     const ca = c.id != null ? byId(c.id) : resolve(c.name);
-    if (!ca || ca.cat === "Суровини") continue;
+    if (!ca || ca.cat === "Суровини" || KITCHEN_ONLY.has(Number(ca.id))) continue;
     if (!(ca.is_menu || ca.is_set || ca.cat === "Заготовки")) continue;
     const need = qty * (Number(c.qty) || 0);
     const cur = Number(sm[String(ca.id)]) || 0;
@@ -3615,6 +3618,7 @@ async function handlerInner(req, res) {
         // ПРЕДИ ② ; skipped = безобидни (ръчна заготовка без производствена рецепта, напр. Марината).
         const z = { ok: true, produced: [], skipped: [], failed: [] };
         for (const r of zagRows) {
+          if (KITCHEN_ONLY.has(Number(r.article_id))) { z.skipped.push({ name: r.article_name, qty: r.amount, reason: "записва се само от екрана на цеха" }); continue; }
           // Заготовките се произвеждат БЕЗ партида: теглят се от общата наличност (FIFO)
           // за ролките/сетовете, а базовите (Марината/Зеле/Сварен ориз/Ориз Поке) не са
           // настроени за партиди в Barsy → под L даваха „не е настроено ползване на партиди"
