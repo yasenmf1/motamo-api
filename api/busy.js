@@ -5,6 +5,10 @@ const ALLOWED_ORIGIN = "https://motamo.bg";
 const SHOP_API = "https://motamoshop.barsy.online";
 const LIMIT = Number(process.env.BUSY_OPEN_MAX) || 5;
 const LOOKBACK_MIN = 180;
+// „rush“ — над RUSH_OPEN_MAX (3) поръчки в работа → бележката „Сетовете се приготвят…“ мига в червено.
+// В работа = неплатена сметка (status 0) ИЛИ още „За обслужване“ (3), макар платена (карта/каса). По-стари от 90 мин не броим.
+const RUSH_LIMIT = Number(process.env.RUSH_OPEN_MAX) || 3;
+const RUSH_LOOKBACK_MIN = 90;
 
 const sofiaNow = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Sofia", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(new Date());
 const naiveMin = (s) => Date.parse(String(s).replace(" ", "T") + "Z") / 60000;
@@ -26,10 +30,14 @@ module.exports = async function handler(req, res) {
     if (!r.ok || !list.length) throw new Error("no_data");
     const now = naiveMin(sofiaNow());
     const open = list.filter(a => Number(a.status) === 0 && Number(a.total_sum || 0) > 0 && now - naiveMin(a.create_date) <= LOOKBACK_MIN).length;
+    const queue = list.filter(a => {
+      const sid = Number(a.service_status_id);
+      return sid !== 100 && (Number(a.status) === 0 || sid === 3) && Number(a.total_sum || 0) > 0 && now - naiveMin(a.create_date) <= RUSH_LOOKBACK_MIN;
+    }).length;
     res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=30");
-    res.status(200).json({ ok: true, open, limit: LIMIT, busy: open > LIMIT });
+    res.status(200).json({ ok: true, open, limit: LIMIT, busy: open > LIMIT, queue, rush: queue > RUSH_LIMIT });
   } catch (e) {
     res.setHeader("Cache-Control", "s-maxage=30");
-    res.status(200).json({ ok: false, busy: false });
+    res.status(200).json({ ok: false, busy: false, rush: false });
   }
 };
