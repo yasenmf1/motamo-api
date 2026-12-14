@@ -152,7 +152,7 @@ module.exports = async function handler(req, res) {
       try {
         const g = await authedCall("Accounts_get", { account_id: Number(acct) }, process.env.BARSY_USER, process.env.BARSY_PASS);
         const a = g.ok && g.data ? (Array.isArray(g.data) ? g.data[0] : g.data) : null;
-        if (a) await GRP.notify(GRP.fromAccount(a, ref, { paid: true, pay: "card" }));
+        if (a) await GRP.notifyPaid(GRP.fromAccount(a, ref, { paid: true, pay: "card" }));
         else console.error(JSON.stringify({ event: "payreturn_group_no_account", ref: ref, acct: acct }));
       } catch (err) {
         console.error(JSON.stringify({ event: "payreturn_group_error", ref: ref, message: String(err && err.message).slice(0, 120) }));

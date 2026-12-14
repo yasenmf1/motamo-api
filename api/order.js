@@ -1292,10 +1292,10 @@ module.exports = async function handler(req, res) {
   }
 
   // Доставка със собствен куриер: адресът, телефонът и номерът отиват в Telegram групата „МОТАМО поръчки“ (lib/orders-group.js).
-  // В БРОЙ — веднага. С КАРТА — чак след потвърдено плащане (api/pay-return.js); ако онлайн плащането не може да се стартира,
-  // съобщаваме по-долу, че картата се плаща при куриера.
+  // 14.12: ВСЯКА доставка отива веднага, независимо от плащането (клиент с карта, който не се върне от банката, оставаше без съобщение).
+  // Платена с карта → api/pay-return.js добавя кратко „✅ платена“.
   const groupInfo = dlv && COURIER_MODE ? { ref: ref, accountId: accountId, address: dlv.text, details: dlv.details, lat: dlv.lat, lon: dlv.lon, phone: phone, name: name, total: dueTotal, pay: pay, note: note } : null;
-  if (groupInfo && pay !== "card") await GRP.notify(groupInfo);
+  if (groupInfo) await GRP.notify(groupInfo);
 
   let paymentUrl = null;
   if (ONLINE_CARD && pay === "card" && accountId && DIRECT_DSK) {
@@ -1375,8 +1375,6 @@ module.exports = async function handler(req, res) {
     }
   }
 
-  // Картата не успя да тръгне онлайн → клиентът плаща с карта на куриера: групата трябва да знае.
-  if (groupInfo && pay === "card" && !paymentUrl) await GRP.notify(groupInfo);
   await saveAttribution(ref, dueTotal, pay, body.attr);
   res.status(200).json({
     ok: true,
