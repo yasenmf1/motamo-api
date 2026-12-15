@@ -53,7 +53,8 @@ try:
     cnt = {}
     for r in rows:
         cnt[r["source"]] = cnt.get(r["source"], 0) + 1
-    barsy = sum(v for k, v in cnt.items() if k.startswith("barsy:"))
+    # HTTP 501 = Barsy е отговорил с отказ (напр. няма наличност), не е срив → не се брои
+    barsy = sum(1 for r in rows if r["source"].startswith("barsy:") and "HTTP 501" not in (r.get("message") or ""))
     if barsy:
         problems.append("Журнал: Barsy не отговаря/връща не-JSON — %d записа за 24 ч" % barsy)
     for k, v in sorted(cnt.items(), key=lambda x: -x[1]):
