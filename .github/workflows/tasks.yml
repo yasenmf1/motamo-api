@@ -12,6 +12,9 @@ on:
       novini:
         description: 'Пусни Новини веднага (без слот)'
         default: 'false'
+      ads:
+        description: 'Пусни Реклама веднага (без слот)'
+        default: 'false'
 permissions:
   contents: read
   actions: write
@@ -98,6 +101,9 @@ jobs:
         id: stokovi
         continue-on-error: true
         run: if python3 tasks/gate.py stokovi-report '*' 10:30 23:30; then python3 tasks/stokovi_report.py; fi
+      - name: Реклама веднага (ръчно)
+        if: github.event_name == 'workflow_dispatch' && inputs.ads == 'true'
+        run: python3 tasks/ads_job.py
       - name: Новини веднага (ръчно)
         if: github.event_name == 'workflow_dispatch' && inputs.novini == 'true'
         run: python3 tasks/novini_job.py

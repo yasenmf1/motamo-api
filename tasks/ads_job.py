@@ -1,4 +1,4 @@
-# Агент „Реклама“ в облака: дневен преглед на Meta кампанията „Поке · Делници“ + поръчки от реклама от сайта.
+# Агент „Реклама“ в облака: дневен преглед на Meta кампанията „Празнично суши“ + поръчки от реклама от сайта.
 # Поръчките идват от Supabase (order_attribution). Разходът от Meta иска GitHub secret META_TOKEN (ads_read към акаунт 1536704666764521);
 # без него пращам само поръчките и казвам, че Meta още не е свързан.   python ads_job.py [--dry]
 import datetime as dt, json, os, sys, urllib.error, urllib.parse, urllib.request
@@ -6,9 +6,10 @@ from lib import env, sb, sofia_now, notify, heartbeat
 from llm import ask
 
 DRY = "--dry" in sys.argv
-CAMPAIGN = "120254238856630729"
+CAMPAIGN = "120254939512530729"   # „Празнично суши · 14-18 и 21-23.12“ (преди: „Делници“ 120254238856630729)
 G = "https://graph.facebook.com/v21.0/"
-START, END, BUDGET = dt.date(2026, 11, 2), dt.date(2026, 11, 20), 100.0
+START, END, BUDGET = dt.date(2026, 12, 14), dt.date(2026, 12, 23), 80.0
+NAME = "Празнично суши"
 
 
 def graph(path, **q):
@@ -44,24 +45,24 @@ def orders():
 
 today = sofia_now().date()
 y = today - dt.timedelta(days=1)
-head = "📣 Реклама „Делници“ · данни за %s" % y.strftime("%d.%m")
+head = "📣 Реклама „%s“ · данни за %s" % (NAME, y.strftime("%d.%m"))
 ord_line = orders()
 if today < START:
-    text = "📣 Реклама „Делници“ тръгва %s.\n%s" % (START.strftime("%d.%m"), ord_line)
+    text = "📣 Реклама „%s“ тръгва %s.\n%s" % (NAME, START.strftime("%d.%m"), ord_line)
 elif not env("META_TOKEN"):
     text = head + "\nMeta още не е свързан с облака (липсва META_TOKEN) — разходът не се чете.\n" + ord_line
 else:
     try:
         info = graph(CAMPAIGN, fields="name,effective_status,start_time,stop_time")
-        d1, tot = meta("yesterday"), meta("maximum")
+        d1, tot, dnes = meta("yesterday"), meta("maximum"), meta("today")
         weekend = y.weekday() >= 5
         days_done = sum(1 for i in range((min(y, END) - START).days + 1) if (START + dt.timedelta(days=i)).weekday() < 5)
         days_all = sum(1 for i in range((END - START).days + 1) if (START + dt.timedelta(days=i)).weekday() < 5)
         expect = BUDGET * days_done / days_all
         facts = ("Статус: %s · край %s\nВчера (%s%s): %.2f € · %d показв. · %d клика (CPC %.2f €) · покупки: %g (%.0f €)\n"
-                 "Общо от старта: %.2f € от %.0f € (очаквано до днес ≈ %.0f €) · показв. %d · покупки %g%s\n%s") % (
+                 "Днес до момента: %.2f € · %d показв. · %d клика\nОбщо от старта: %.2f € от %.0f € (очаквано до днес ≈ %.0f €) · показв. %d · покупки %g%s\n%s") % (
             info.get("effective_status"), END.strftime("%d.%m"), y.strftime("%d.%m"), ", уикенд — няма показване" if weekend else "", d1["spend"], d1["impr"], d1["clicks"], d1["cpc"], d1["buys"], d1["value"],
-            tot["spend"], BUDGET, expect, tot["impr"], tot["buys"], (" → цена на покупка %.2f €" % (tot["spend"] / tot["buys"])) if tot["buys"] else "", ord_line)
+            dnes["spend"], dnes["impr"], dnes["clicks"], tot["spend"], BUDGET, expect, tot["impr"], tot["buys"], (" → цена на покупка %.2f €" % (tot["spend"] / tot["buys"])) if tot["buys"] else "", ord_line)
         note = ask("Данни за рекламата (граница за цена на покупка 6 €, CPC над 0,60 € е лошо, честота над 3 = умора, нули в делничен ден при активна кампания = заседнала):\n" + facts +
                    "\nНапиши 3 кратки реда „Какво значи“: тълкуване (харчи ли се по план), сравнение, и ЕДНО действие за днес (или „нищо“). Прост български, без markdown, нищо не измисляй; предположенията ги означи.",
                    system="Ти си агент „Реклама“ на MOTAMO. Само четеш и предлагаш; нищо не променяш.", max_tokens=2500)
