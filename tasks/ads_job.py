@@ -33,20 +33,27 @@ def meta(preset):
 
 
 def orders():
+    """Поръчки от сайта (order_attribution). „Facebook/Instagram“ = клик от реклама (fbclid / utm paid) ИЛИ идване от facebook/instagram;
+    „с клик от реклама“ = само fbclid / utm paid. Meta брои повече (виждания без клик) — затова сверяваме с тези числа."""
     today = sofia_now().date()
-    since = (today - dt.timedelta(days=7)).isoformat()
-    rows = sb("order_attribution?created_at=gte.%sT00:00:00%%2B02:00&select=created_at,total,utm_medium" % since) or []
-    ads = lambda rs: [x for x in rs if x.get("utm_medium") == "paid"]  # само платен клик, не пост/линк в профила
-    y = (today - dt.timedelta(days=1)).isoformat()
-    ry = [x for x in rows if str(x.get("created_at", ""))[:10] == y]
+    rows = sb("order_attribution?created_at=gte.%sT00:00:00%%2B02:00&select=created_at,total,utm_medium,utm_source,fbclid,referrer" % START.isoformat()) or []
+    def clicked(x): return bool(x.get("fbclid")) or x.get("utm_medium") == "paid"
+    def fb(x):
+        r = str(x.get("referrer") or "").lower()
+        return clicked(x) or "facebook" in r or "instagram" in r or "fb.com" in r or str(x.get("utm_source") or "").lower() in ("facebook", "instagram", "fb", "ig")
+    day = lambda d: [x for x in rows if str(x.get("created_at", ""))[:10] == d.isoformat()]  # UTC дата; за дневен преглед е достатъчно
     s = lambda rs: round(sum(float(x.get("total") or 0) for x in rs), 2)
-    return "Сайт: вчера %d онлайн поръчки, %d от реклама (%s €) · 7 дни: %d от реклама (%s €)" % (len(ry), len(ads(ry)), s(ads(ry)), len(ads(rows)), s(ads(rows)))
+    part = lambda rs: "%d от FB/IG (%s €), от тях %d с клик от реклама" % (len([x for x in rs if fb(x)]), s([x for x in rs if fb(x)]), len([x for x in rs if clicked(x)]))
+    return {"line": "Сайт (наши данни): днес %s · вчера %s · от старта %s · всички поръчки от старта: %d" % (
+        part(day(today)), part(day(today - dt.timedelta(days=1))), part(rows), len(rows)),
+        "fb": len([x for x in rows if fb(x)]), "fb_sum": s([x for x in rows if fb(x)])}
 
 
 today = sofia_now().date()
 y = today - dt.timedelta(days=1)
 head = "📣 Реклама „%s“ · данни за %s" % (NAME, y.strftime("%d.%m"))
-ord_line = orders()
+_o = orders()
+ord_line = _o["line"]
 if today < START:
     text = "📣 Реклама „%s“ тръгва %s.\n%s" % (NAME, START.strftime("%d.%m"), ord_line)
 elif not env("META_TOKEN"):
@@ -62,7 +69,8 @@ else:
         facts = ("Статус: %s · край %s\nВчера (%s%s): %.2f € · %d показв. · %d клика (CPC %.2f €) · покупки: %g (%.0f €)\n"
                  "Днес до момента: %.2f € · %d показв. · %d клика\nОбщо от старта: %.2f € от %.0f € (очаквано до днес ≈ %.0f €) · показв. %d · покупки %g%s\n%s") % (
             info.get("effective_status"), END.strftime("%d.%m"), y.strftime("%d.%m"), ", уикенд — няма показване" if weekend else "", d1["spend"], d1["impr"], d1["clicks"], d1["cpc"], d1["buys"], d1["value"],
-            dnes["spend"], dnes["impr"], dnes["clicks"], tot["spend"], BUDGET, expect, tot["impr"], tot["buys"], (" → цена на покупка %.2f €" % (tot["spend"] / tot["buys"])) if tot["buys"] else "", ord_line)
+            dnes["spend"], dnes["impr"], dnes["clicks"], tot["spend"], BUDGET, expect, tot["impr"], tot["buys"], (" → цена на покупка %.2f €" % (tot["spend"] / tot["buys"])) if tot["buys"] else "", ord_line
+            + ("\nСверка: Meta брои %g покупки, сайтът вижда %d от FB/IG → цена на поръчка по сайта %.2f € (Meta: %s)" % (tot["buys"], _o["fb"], tot["spend"] / _o["fb"], ("%.2f €" % (tot["spend"] / tot["buys"])) if tot["buys"] else "—") if _o["fb"] else ""))
         note = ask("Данни за рекламата (граница за цена на покупка 6 €, CPC над 0,60 € е лошо, честота над 3 = умора, нули в делничен ден при активна кампания = заседнала):\n" + facts +
                    "\nНапиши 3 кратки реда „Какво значи“: тълкуване (харчи ли се по план), сравнение, и ЕДНО действие за днес (или „нищо“). Прост български, без markdown, нищо не измисляй; предположенията ги означи.",
                    system="Ти си агент „Реклама“ на MOTAMO. Само четеш и предлагаш; нищо не променяш.", max_tokens=2500)
