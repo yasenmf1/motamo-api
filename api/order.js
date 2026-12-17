@@ -463,7 +463,8 @@ function normalizePhone(raw) {
   if (digits.startsWith("+")) digits = digits.slice(1);
   if (digits.startsWith("00")) digits = digits.slice(2);
   if (digits.startsWith("359")) digits = "0" + digits.slice(3);
-  if (/^08\d{8}$/.test(digits)) return digits;
+  // 087/088/089 (Vivacom, Yettel) and 098/099 (A1) — 0988… was refused before 17.12.
+  if (/^(08\d|09[89])\d{7}$/.test(digits)) return digits;
   return null;
 }
 
