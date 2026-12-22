@@ -120,6 +120,7 @@ const OPEN_DAYS = new Set(["Mon", "Tue", "Wed", "Thu", "Fri"]);
 // нея. 28.08.2026 беше първият такъв ден и е махнат оттук, след като мина.
 const CLOSED_DAYS = new Set(["2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28"]);   // Коледа: не работим 24–28.12 (отново от вт 29.12)
 const OPEN_FROM_MIN = 11 * 60;
+const PICKUP_LAST_MIN = 19 * 60;   // най-късен час на вземане, който клиентът може да избере
 const OPEN_TO_MIN = 18 * 60 + 50;   // 20:30 е подготвено за ноември, не е пуснато
 
 // Caps stop fat-fingered quantity steppers and casual pranks from reaching the
@@ -910,6 +911,18 @@ module.exports = async function handler(req, res) {
     return;
   }
 
+  // Час на вземане (по желание, само при вземане от място): HH:MM днес, не в миналото и не след 19:00.
+  let pickupTime = "";
+  if (!dlv && body.pickup_time) {
+    const m = /^(\d{1,2}):([0-5]\d)$/.exec(String(body.pickup_time));
+    const mins = m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
+    if (!(mins <= PICKUP_LAST_MIN && (previewing || mins >= sofiaNow().minutes - 2))) {
+      fail(res, 400, "invalid_pickup_time", "Pickup time is not possible");
+      return;
+    }
+    pickupTime = m[1] + ":" + m[2];
+  }
+
   // Проверява се СЛЕД валидацията и ПРЕДИ Барси: боклукът пада по-рано и на
   // по-евтино, а бройката се вдига само за заявка, която иначе би станала
   // поръчка. Собственикът в режим на преглед не се брои — той тества.
@@ -1039,13 +1052,13 @@ module.exports = async function handler(req, res) {
   // в касата и без Wolt; после — каквото клиентът е написал.
   const orderNotes = dlv
     ? [`ДОСТАВКА: ${dlv.text}${dlv.details ? " · " + dlv.details : ""}`, note].filter(Boolean).join("\n")
-    : note;
+    : [pickupTime ? `ВЗЕМАНЕ В ${pickupTime} ч.` : "", note].filter(Boolean).join("\n");
 
   // Печата се на фискалния бон: при доставка и адрес + телефон, за да ги вижда куриерът. Номерът е ПЪРВИ (търсенето по него).
   function receiptDesc() {
     // 02.11: името, което клиентът е попълнил в сайта, се печата и на бона — иначе всички ИТТ поръчки са „ITT служител" и се бъркат
     const who = String(name || "").trim().slice(0, 24);
-    if (!dlv) return `Поръчка ${ref}${who ? " · " + who : ""} · ВЗЕМАНЕ ОТ МЯСТО`;
+    if (!dlv) return `Поръчка ${ref}${who ? " · " + who : ""} · ВЗЕМАНЕ ОТ МЯСТО${pickupTime ? " В " + pickupTime + " ч." : ""}`;
     const addr = [dlv.street ? dlv.street + (dlv.number ? " " + dlv.number : "") : dlv.text, dlv.details].filter(Boolean).join(", ");
     return `Поръчка ${ref}${who ? " · " + who : ""} · ${DLV_LABEL} · ${addr} · тел. ${phone}`.slice(0, 250);
   }
@@ -1199,7 +1212,7 @@ module.exports = async function handler(req, res) {
       // one is the `payments` array, which settles and closes the account on
       // creation. So the choice is written where staff will read it — the title
       // in the accounts list, and the first line of the notes.
-      account_alias: `ОНЛАЙН${promoPct ? " ИТТ" : ""} ${name} · ${payLabel}${dlv ? " · ДОСТАВКА" : ""}`,
+      account_alias: `ОНЛАЙН${promoPct ? " ИТТ" : ""} ${name} · ${payLabel}${dlv ? " · ДОСТАВКА" : ""}${pickupTime ? " · ЗА " + pickupTime : ""}`,
       // Prints on the fiscal receipt, so it is short and says what it is.
       description: receiptDesc(),
       // Само това, което клиентът е написал в „Забележка" на сайта — нищо друго.
