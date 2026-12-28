@@ -38,14 +38,6 @@
       "schedule": "0 14 * * 1-6"
     },
     {
-      "path": "/api/transfer?cron=qc_check&t=14",
-      "schedule": "30 14 * * 1-6"
-    },
-    {
-      "path": "/api/transfer?cron=qc_check&t=15",
-      "schedule": "30 15 * * 1-6"
-    },
-    {
       "path": "/api/transfer?cron=weather",
       "schedule": "0 4 * * 1-5"
     },
