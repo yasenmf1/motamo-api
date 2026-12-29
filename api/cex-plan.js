@@ -2685,13 +2685,14 @@ async function handlerInner(req, res) {
   // Пишещите действия искат силен токен; „stock" е само четене → и CEX_VIEW_TOKEN.
   const strong = [process.env.RECONCILE_TOKEN, process.env.PAY_HMAC_SECRET, process.env.PREVIEW_TOKEN];
   // Само ПИШЕЩИТЕ действия искат силен токен; четенето/смятането приемат и четящия.
-  const writeActions = ["tg_send_plan", "create_accounts", "produce_plan", "create_production", "create_stokova", "replace_account", "create_load"];
+  const writeActions = ["tg_send_plan", "create_accounts", "produce_plan", "create_production", "create_stokova", "replace_account", "create_load", "create_supplier"];
   // create_stokova/replace_account с dry само СГЛОБЯВАТ (не записват) → приемат и четящия токен.
   // replace_account е DRY по подразбиране (пише само при изричен dry:false).
   const isWrite = writeActions.includes(body.action)
     && !(body.action === "create_stokova" && body.dry === true)
     && !(body.action === "replace_account" && body.dry !== false)
-    && !(body.action === "create_load" && body.dry !== false);
+    && !(body.action === "create_load" && body.dry !== false)
+    && !(body.action === "create_supplier" && body.dry !== false);
   // route_plan_save пише само в нашата таблица с маршрути (не в Barsy) → приема и четящия токен.
   const allowed = isWrite ? strong : strong.concat([process.env.CEX_VIEW_TOKEN]);
   const okJson = allowed.some(t => t && token === t);
@@ -3010,6 +3011,28 @@ async function handlerInner(req, res) {
       try { const r = await cexCall("Suppliers_getlist", { length: 500 }, user, pass); let L = r.data || []; if (!Array.isArray(L)) L = Object.values(L); const q = String(body.supplier).toLowerCase(); out.suppliers = L.filter(x => JSON.stringify(x).toLowerCase().includes(q)).slice(0, 10); out.suppliers_total = L.length; } catch (e) { out.sup_err = String(e && e.message); }
     }
     res.status(200).json(out);
+    return;
+  }
+  // Нов доставчик в Barsy на ЦЕХА (Suppliers_create). По подразбиране dry (само проверява за дубликат);
+  // dry:false създава. Дубликат по ДДС номер/име → отказ. Добавено 29.12 (Нипон).
+  if (body.action === "create_supplier") {
+    const user = process.env.BARSY_CEX_USER, pass = process.env.BARSY_CEX_PASS;
+    if (!user || !pass) { res.status(500).json({ ok: false, error: "not_configured" }); return; }
+    const name = String(body.name || "").trim();
+    if (!name) { res.status(400).json({ ok: false, error: "name_required" }); return; }
+    try {
+      const r = await cexCall("Suppliers_getlist", { length: 500 }, user, pass, CEX_API); let L = r.data || []; if (!Array.isArray(L)) L = Object.values(L);
+      const vat = String(body.vat_num || "").toLowerCase();
+      const dup = L.find(x => (vat && String(x.vat_num || "").toLowerCase() === vat) || String(x.supplier_name || "").toLowerCase() === name.toLowerCase());
+      if (dup) { res.status(200).json({ ok: false, error: "already_exists", supplier_id: dup.supplier_id, supplier_name: dup.supplier_name }); return; }
+      const supplier = { supplier_name: name };
+      for (const k of ["vat_num", "mol", "address", "notes"]) if (body[k]) supplier[k] = String(body[k]);
+      if (body.bulstat) supplier.bulstat = Number(body.bulstat);
+      supplier.has_tax = body.has_tax ? 1 : 0;
+      if (body.dry !== false) { res.status(200).json({ ok: true, dry: true, supplier }); return; }
+      const c = await cexCall("Suppliers_create", { supplier }, user, pass, CEX_API);
+      res.status(200).json({ ok: true, dry: false, result: c.data !== undefined ? c.data : c.raw || null, supplier });
+    } catch (e) { logErr("cex-plan:create_supplier", e); res.status(500).json({ ok: false, error: String(e && e.message) }); }
     return;
   }
   // ★ S24 — ЗАРЕЖДАНЕ ОТ СНИМКА НА ФАКТУРА. Редовете идват вече в БАЗОВА мярка (кг/л/бр) и
